@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reel Research</title>
+<link rel="stylesheet" href="/static/styles.css">
+<script defer src="/static/app.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.10/dist/cdn.min.js"></script>
+</head>
+<body x-data="app()" x-init="boot()" x-cloak>
+
+<div class="aurora"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+<div class="grid-ov"></div>
+
+<div class="app">
+  <!-- ============ sidebar ============ -->
+  <aside class="side">
+    <div class="brand">
+      <div class="logo"><i>◎</i></div>
+      <div><b x-text="profile.brand_name || 'Reel Research'"></b><span>competitor intelligence</span></div>
+    </div>
+    <div class="navbtn" :class="view==='home'&&'on'" @click="view='home'"><span class="ic">⌂</span> Home</div>
+    <div class="navbtn" :class="view==='scrape'&&'on'" @click="view='scrape'"><span class="ic">✦</span> New Scrape</div>
+    <div class="navbtn" :class="view==='watch'&&'on'" @click="view='watch'"><span class="ic">☆</span> Watchlist</div>
+    <div class="navbtn" :class="view==='memory'&&'on'" @click="view='memory'"><span class="ic">◈</span> Memory</div>
+    <div class="spacer"></div>
+
+    <!-- Live Link: drive this app from an external Claude Code session -->
+    <div class="livebox">
+      <button class="btn ghost" style="width:100%" x-show="!live.active" @click="startLiveLink()">
+        🔗 Live Link
+      </button>
+      <template x-if="live.active">
+        <div class="livepanel">
+          <div class="livehint">✓ Link + instructions copied — paste into Claude Code</div>
+          <code class="livecode" @click="copyLiveInstructions()" title="click to copy instructions again" x-text="live.code"></code>
+          <div class="liverow">
+            <span class="livedot"></span><span style="font-size:11px;opacity:.75">live · reporting state</span>
+          </div>
+          <button class="btn ghost" style="width:100%;margin-top:8px" @click="copyLiveInstructions()">⧉ Copy instructions</button>
+          <button class="btn ghost danger" style="width:100%;margin-top:6px" @click="stopLiveLink()">■ Stop</button>
+        </div>
+      </template>
+    </div>
+
+    <div class="ver">Local · Claude Code</div>
+  </aside>
+
+  <!-- ============ main ============ -->
+  <main class="main">
+
+    <!-- ----- HOME ----- -->
+    <section class="view" x-show="view==='home'">
+      <h1 class="h1">Welcome back<span class="grad" x-show="profile.brand_name">, </span><span class="grad" x-text="profile.brand_name"></span></h1>
+      <p class="lead">Your competitor reel intelligence, tailored to your niche.</p>
+
+      <div class="stats">
+        <div class="glass stat"><span class="ic">☆</span><div class="k">Accounts watched</div><div class="v" x-text="stats.watched ?? 0"></div></div>
+        <div class="glass stat"><span class="ic">✦</span><div class="k">Scrapes run</div><div class="v" x-text="stats.scrapes ?? 0"></div></div>
+        <div class="glass stat"><span class="ic">▦</span><div class="k">Reels analyzed</div><div class="v" x-text="stats.reels_analyzed ?? 0"></div></div>
+      </div>
+
+      <div class="sect"><h2>Recent scrapes</h2><div class="line"></div>
+        <button class="btn primary" @click="view='scrape'">＋ New scrape</button></div>
+
+      <template x-if="scrapes.length===0">
+        <div class="empty">No scrapes yet — run your first one from <b>New Scrape</b>.</div>
+      </template>
+      <div class="cards">
+        <template x-for="(s,i) in scrapes" :key="s.id">
+          <div class="glass scard" :style="`animation-delay:${i*60}ms`" @click="openScrape(s)">
+            <div class="thumb" :style="`background-image:url('${(s.top_summary[0]||{}).thumb||''}')`">
+              <span class="badge" x-text="pct((s.top_summary[0]||{}).rate)"></span>
+            </div>
+            <div class="meta">
+              <div class="u">@<span x-text="s.username"></span></div>
+              <div class="sub"><span x-text="s.reels_analyzed"></span> reels · <span x-text="ago(s.created_at)"></span></div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- ----- NEW SCRAPE ----- -->
+    <section class="view" x-show="view==='scrape'">
+      <h1 class="h1">New <span class="grad">Scrape</span></h1>
+      <p class="lead">Add one or more creators. We pull their top reels, transcribe &amp; visually break them down, tuned to your Memory.</p>
+
+      <div class="glass pad" x-show="!run.active && !run.finished">
+        <div class="glass chipbox" style="background:var(--bg2)">
+          <template x-for="(u,idx) in targets" :key="u">
+            <span class="chip">@<span x-text="u"></span> <x @click="targets.splice(idx,1)">✕</x></span>
+          </template>
+          <input placeholder="type a username, press Enter…" x-model="draft"
+                 @keydown.enter.prevent="addTarget()" @keydown.comma.prevent="addTarget()">
+        </div>
+        <div class="row" style="margin-top:10px" x-show="watch.length">
+          <span class="muted" style="font-size:13px">Quick add:</span>
+          <template x-for="w in watch" :key="w.id">
+            <button class="btn ghost" style="padding:5px 11px;font-size:12px" @click="addTargetName(w.username)">+ @<span x-text="w.username"></span></button>
+          </template>
+        </div>
+
+        <div class="controls">
+          <div class="ctrl">
+            <label>Lookback window</label>
+            <div class="seg">
+              <b :class="lookback===30&&'on'" @click="lookback=30">30 days</b>
+              <b :class="lookback===60&&'on'" @click="lookback=60">60 days</b>
+              <b :class="lookback===90&&'on'" @click="lookback=90">90 days</b>
+            </div>
+          </div>
+          <div class="ctrl">
+            <label>Top reels per account — <span class="val" x-text="topn"></span></label>
+            <input type="range" min="3" max="12" x-model.number="topn">
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:6px">
+          <button class="btn primary" :disabled="targets.length===0" @click="startRun()">
+            ⚡ Run scrape <span x-show="targets.length>1" x-text="`(${targets.length} accounts)`"></span>
+          </button>
+          <label class="row muted" style="font-size:13px;gap:6px;cursor:pointer">
+            <input type="checkbox" x-model="force"> re-analyze (ignore cache)
+          </label>
+        </div>
+      </div>
+
+      <!-- live run visualization -->
+      <div class="runwrap" x-show="run.active || run.finished">
+        <div class="glass pad">
+          <div class="row" style="justify-content:space-between">
+            <div><b style="font-size:17px" x-text="run.account?('@'+run.account):'Starting…'"></b>
+              <span class="muted" x-show="run.acctTotal>1" x-text="` · account ${run.acctIndex}/${run.acctTotal}`"></span></div>
+            <button class="btn ghost" x-show="run.finished" @click="resetRun()">↺ New scrape</button>
+          </div>
+
+          <div class="pipeline" style="margin-top:16px">
+            <template x-for="(st,i) in stageList" :key="st.key">
+              <div style="display:flex;align-items:center">
+                <div class="stage" :class="stageClass(st.key)"><span class="dot"></span><span x-text="st.label"></span></div>
+                <div class="connector" :class="stageIndex(st.key)<curStageIndex && 'lit'" x-show="i<stageList.length-1"></div>
+              </div>
+            </template>
+          </div>
+
+          <div class="progbar"><i :style="`width:${run.pct}%`"></i></div>
+
+          <div class="reelgrid">
+            <template x-for="cell in run.cells" :key="cell.index">
+              <div class="rcell" :class="cell.status">
+                <template x-if="cell.thumb"><img :src="cell.thumb" alt=""></template>
+                <div class="ring"></div>
+                <div class="scan" x-show="cell.status==='analyzing'"></div>
+                <template x-if="cell.status==='pending'"><div class="ph">#<span x-text="cell.index"></span></div></template>
+                <div class="ov">
+                  <div class="rt" x-text="pct(cell.rate)"></div>
+                  <div class="vw" x-text="cell.views?fmt(cell.views)+' views':''"></div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="logfeed" x-ref="log">
+            <template x-for="(l,i) in run.log" :key="i">
+              <div><span class="tk">›</span> <span x-text="l"></span></div>
+            </template>
+          </div>
+        </div>
+
+        <div class="done-banner" x-show="run.finished">
+          <div class="em">🎉</div>
+          <div style="flex:1">
+            <b x-text="`Analyzed ${run.totalAnalyzed} reels across ${run.results.length} account(s)`"></b>
+            <div class="muted" style="font-size:13px">Saved to your library — open a dashboard to dig in.</div>
+          </div>
+          <template x-for="r in run.results" :key="r.scrape_id||r.username">
+            <button class="btn primary" x-show="r.ok" @click="openScrapeId(r.scrape_id)">View @<span x-text="r.username"></span></button>
+          </template>
+        </div>
+      </div>
+    </section>
+
+    <!-- ----- WATCHLIST ----- -->
+    <section class="view" x-show="view==='watch'">
+      <h1 class="h1">Watch<span class="grad">list</span></h1>
+      <p class="lead">Creators you track. Run them all in one batch whenever you want a fresh pulse.</p>
+
+      <div class="glass pad" style="margin-bottom:22px">
+        <div class="row">
+          <input class="field" style="flex:1;margin:0" placeholder="add a username…" x-model="wDraft" @keydown.enter="addWatch()">
+          <button class="btn" @click="addWatch()">＋ Add</button>
+          <button class="btn primary" :disabled="watch.length===0" @click="scrapeAllWatched()">⚡ Scrape all watched</button>
+        </div>
+      </div>
+
+      <template x-if="watch.length===0"><div class="empty">No accounts watched yet.</div></template>
+      <template x-for="w in watch" :key="w.id">
+        <div class="glass wrow">
+          <div class="av" x-text="w.username.slice(0,2).toUpperCase()"></div>
+          <div><div class="u">@<span x-text="w.username"></span></div>
+            <div class="n" x-text="w.note||'—'"></div></div>
+          <div class="when" x-text="w.last_scraped_at?('scraped '+ago(w.last_scraped_at)):'never scraped'"></div>
+          <button class="btn ghost" @click="addTargetName(w.username);view='scrape'">Scrape</button>
+          <button class="btn ghost danger" @click="removeWatch(w.id)">✕</button>
+        </div>
+      </template>
+    </section>
+
+    <!-- ----- MEMORY ----- -->
+    <section class="view" x-show="view==='memory'">
+      <h1 class="h1"><span class="grad">Memory</span></h1>
+      <p class="lead">What the system knows about you. This is injected into every AI analysis so results are framed for <i>your</i> niche.</p>
+      <div class="memnote">◈ The more specific you are here, the more the "why it performed" and pattern takeaways are tailored to what <b>you</b> can actually use.</div>
+
+      <div class="glass pad" style="max-width:720px">
+        <div class="field"><label>Brand / name</label>
+          <input x-model="profile.brand_name" placeholder="e.g. Fluxomate"></div>
+        <div class="field"><label>What you do</label>
+          <textarea x-model="profile.what_we_do" placeholder="e.g. We build AI automation systems for ecommerce brands…"></textarea></div>
+        <div class="field"><label>Your niche / content style</label>
+          <textarea x-model="profile.niche" placeholder="e.g. Short-form talking-to-camera content about AI, automation, and entrepreneurship…"></textarea></div>
+        <div class="field"><label>What's relevant to you</label>
+          <textarea x-model="profile.relevance" placeholder="e.g. Hooks for educational content, contrarian takes, ways to explain technical ideas simply…"></textarea></div>
+        <button class="btn primary" @click="saveProfile()">Save memory</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ============ dashboard viewer ============ -->
+<div class="viewer" x-show="viewer.open" x-cloak>
+  <div class="bar">
+    <button class="btn ghost" @click="viewer.open=false; chat.scrape_id=null; chat.username=''; chat.messages=[]">← Back</button>
+    <b x-text="viewer.title"></b>
+    <div style="flex:1"></div>
+    <a class="btn ghost" :href="viewer.src" target="_blank">Open in tab ↗</a>
+  </div>
+  <iframe :src="viewer.src" x-show="viewer.open"></iframe>
+</div>
+
+<!-- ============ chat widget ============ -->
+<button class="chat-fab" @click="chat.open=!chat.open" :title="chat.open?'Close chat':'Ask anything'"
+        x-show="!chat.open">💬</button>
+
+<aside class="chat-panel" :class="chat.open && 'open'">
+  <div class="chat-head">
+    <div>
+      <div class="ttl">Ask anything</div>
+      <div style="margin-top:4px">
+        <span class="chat-ctx" :class="!chat.scrape_id && 'gen'"
+          x-text="chat.scrape_id ? ('about @' + chat.username) : 'general'"></span>
+      </div>
+    </div>
+    <button class="x" @click="chat.open=false">✕</button>
+  </div>
+
+  <div class="chat-msgs" x-ref="chatScroll">
+    <template x-if="chat.messages.length===0 && !chat.thinking">
+      <div class="empty-chat">
+        <div class="em">💬</div>
+        <div x-show="chat.scrape_id">
+          Ask me anything about <b>@<span x-text="chat.username"></span></b>'s top reels — hooks, patterns, what to steal for your own content.
+        </div>
+        <div x-show="!chat.scrape_id">
+          Ask me anything about your research or your content strategy.
+        </div>
+        <div class="sug">
+          <template x-for="s in chat.suggestions" :key="s">
+            <button @click="sendChat(s)" x-text="s"></button>
+          </template>
+        </div>
+      </div>
+    </template>
+    <template x-for="(m,i) in chat.messages" :key="i">
+      <div class="msg" :class="m.role==='user' ? 'u' : 'a'">
+        <div class="bub" x-html="md(m.content)"></div>
+      </div>
+    </template>
+    <div class="msg a" x-show="chat.thinking">
+      <div class="bub"><div class="typing"><i></i><i></i><i></i></div></div>
+    </div>
+  </div>
+
+  <div class="chat-input">
+    <textarea x-model="chat.draft" placeholder="Ask something…" rows="1"
+              @input="autoGrow($event.target)"
+              @keydown.enter.prevent="if(!$event.shiftKey){sendChat()}"></textarea>
+    <button class="send" :disabled="!chat.draft.trim() || chat.thinking"
+            @click="sendChat()">Send</button>
+  </div>
+</aside>
+
+<div class="toast" x-show="toast" x-text="toast" x-transition></div>
+
+</body>
+</html>

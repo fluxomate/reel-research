@@ -1,0 +1,8 @@
+# Don't upload local-only / secret / regenerable files to Railway.
+.venv/
+venv/
+__pycache__/
+*.pyc
+.env
+output/
+data/

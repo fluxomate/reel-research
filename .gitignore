@@ -1,0 +1,20 @@
+# Secrets — never commit
+.env
+
+# Local user data (SQLite DB, scrape history, videos, frames)
+data/
+output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp

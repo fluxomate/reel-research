@@ -1,0 +1,34 @@
+# ---------------------------------------------------------------------------
+# Instagram competitor-research scraper config
+# Edit this file, then run:  python main.py
+# ---------------------------------------------------------------------------
+
+# Competitor accounts to research (just the handle, no @ and no URL).
+accounts:
+  - nike
+  - gymshark
+
+# How far back to look (in days). Use 30 or 60.
+lookback_days: 30
+
+# How many top-performing reels to deep-analyze per account.
+top_n: 8
+
+# Max posts to pull from each account before filtering by date.
+# Bump this up if an account posts very frequently.
+results_limit: 200
+
+scoring:
+  like_weight: 1
+  comment_weight: 3
+  # "engagement_rate"  -> ranks by (likes+comments)/views  (best for spotting outliers)
+  # "engagement_score" -> ranks by weighted raw likes+comments (best for absolute reach)
+  rank_by: engagement_rate
+
+gemini:
+  # gemini-2.5-flash is fast + cheap and handles video well.
+  # Use gemini-2.5-pro for deeper analysis at higher cost.
+  model: gemini-2.5-flash
+
+apify:
+  actor: apify/instagram-scraper
