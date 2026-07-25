@@ -1,5 +1,14 @@
 # Reel Research — Instagram Competitor Intelligence
 
+### 📺 Watch the build
+
+[![Watch on YouTube](https://img.youtube.com/vi/BVsH_pqVLRw/maxresdefault.jpg)](https://youtu.be/BVsH_pqVLRw)
+
+> This whole app was built live in the video above — from empty folder to
+> deployed multi-user tool — using [Claude Code](https://claude.com/claude-code).
+
+---
+
 Pulls a competitor's reels from the last 30/60 days, ranks the top performers by
 engagement, then uses Gemini to produce a **transcript + frame-by-frame visual
 breakdown + hook analysis** for each. Ships as a local FastAPI web app with:
